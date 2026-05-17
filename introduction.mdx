@@ -1,0 +1,53 @@
+---
+title: "Netbox RIPE Updater: Auto-sync prefixes to RIPE DB"
+description: "Netbox RIPE Updater keeps your RIPE INETNUM and INET6NUM objects in sync with NetBox automatically via webhooks. Deploy with Docker Compose in minutes."
+---
+
+Netbox RIPE Updater is a Docker Compose wrapper around the [ripe-updater](https://github.com/interdotlink/ripe-updater) service that automatically synchronizes IP prefix data from NetBox into the RIPE database. When you create, update, or delete a prefix in NetBox, the updater responds to the webhook and propagates the change to RIPE — keeping your registration data accurate without manual intervention.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Deploy the stack and connect NetBox to RIPE in under 15 minutes
+  </Card>
+  <Card title="Environment variables" icon="sliders" href="/configuration/environment-variables">
+    Full reference for all configuration options in `.env` and `.env.updater`
+  </Card>
+  <Card title="NetBox setup" icon="network-wired" href="/configuration/netbox-setup">
+    Configure custom fields, regions, and webhooks in NetBox
+  </Card>
+  <Card title="Templates" icon="file-code" href="/configuration/templates">
+    Define RIPE object attributes with JSON templates
+  </Card>
+  <Card title="Backups" icon="database" href="/operations/backups">
+    Browse and restore S3-backed RIPE object backups
+  </Card>
+  <Card title="API endpoints" icon="plug" href="/reference/api-endpoints">
+    HTTP endpoints exposed by the updater service
+  </Card>
+</CardGroup>
+
+## How it works
+
+The updater runs as a Flask application inside a Docker container. NetBox sends a webhook to the `/update` endpoint whenever a prefix is created, updated, or deleted. The updater then:
+
+1. Validates the incoming webhook and checks the `ripe_report` custom field
+2. Queries NetBox for full prefix details, including region, aggregate, and custom fields
+3. Renders a RIPE INETNUM or INET6NUM object using your JSON templates
+4. Pushes the object to the RIPE REST API (or deletes it if `ripe_report` is false or the prefix was deleted)
+5. Stores a backup of any overwritten or deleted object in Minio (S3-compatible)
+
+## Key features
+
+- **Automatic synchronization** — NetBox webhooks trigger RIPE updates with no manual steps
+- **Custom NETNAME** — Set per-prefix `ripe_netname` in NetBox to control the NETNAME attribute
+- **S3-backed backups** — Every overwritten or deleted RIPE object is backed up to Minio
+- **Template system** — JSON templates control RIPE object attributes, with inheritance support
+- **IPv4 and IPv6** — Manages both INETNUM and INET6NUM objects
+- **RIPE API key auth** — Authenticates to RIPE using API credentials with a built-in rotation script
+- **Backup UI** — Browse and download backed-up RIPE objects through a protected web interface
+
+## Requirements
+
+- Docker and Docker Compose
+- A running NetBox instance (v2.4 or later)
+- RIPE DB access with write permissions to your INET(6)NUM objects

@@ -1,0 +1,119 @@
+---
+title: "Update Netbox RIPE Updater and rotate RIPE API keys"
+description: "Pull new releases, rebuild containers, and rotate RIPE API credentials before they expire — manually or with the provided helper script."
+---
+
+Keeping Netbox RIPE Updater current means pulling the latest code, rebuilding the Docker image, and periodically rotating RIPE API credentials. RIPE enforces a 12-month maximum TTL on API keys, so credential rotation is a recurring operational task — not a one-off step.
+
+<Note>
+This project follows [Semantic Versioning](https://semver.org/). Minor and patch releases are safe to apply without reviewing breaking changes. A **major version bump** signals breaking changes — read the GitHub release notes before upgrading across a major boundary.
+</Note>
+
+## Updating the containers
+
+<Steps>
+  <Step title="Pull the desired version">
+    Choose whether you want the latest commit on the current branch or a specific tagged release.
+
+    <Tabs>
+      <Tab title="Latest version">
+        ```bash
+        git pull
+        ```
+      </Tab>
+      <Tab title="Specific release">
+        ```bash
+        git fetch --tags
+        git checkout <tag_name>
+        ```
+
+        Replace `<tag_name>` with the release tag, for example `v1.2.0`. You can list available tags with `git tag`.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Rebuild the containers">
+    Always rebuild after pulling new code. The Docker image is built from source, so a rebuild is required to include any Python or Dockerfile changes.
+
+    ```bash
+    docker compose build
+    ```
+  </Step>
+  <Step title="Restart the stack">
+    Bring the stack down cleanly and start it again with the updated image.
+
+    ```bash
+    docker compose down && docker compose up -d
+    ```
+  </Step>
+</Steps>
+
+## Rotating RIPE API keys
+
+RIPE imposes a maximum TTL of 12 months on API keys. Set a calendar reminder so you rotate credentials before they expire — an expired key causes the updater to silently fail to push objects to RIPE.
+
+### Manual rotation
+
+Update `RIPE_API_USER` and `RIPE_API_PASS` in `.env.updater`, then restart the containers:
+
+```bash
+docker compose down && docker compose up -d
+```
+
+No rebuild is required for a credential change — the env file is read at container start.
+
+### Automated rotation with update-ripe-key.sh
+
+A helper script is included at `./update-ripe-key.sh`. It prompts for the new credentials, backs up `.env.updater` with a timestamp, updates the values in-place, and restarts the containers automatically.
+
+```bash update-ripe-key.sh
+#!/bin/bash
+set -e
+
+ENV_FILE=".env.updater"
+
+read -r -p "Enter RIPE_API_USER: " NEW_USER
+read -r -s -p "Enter RIPE_API_PASS: " NEW_PASS
+echo
+
+BACKUP="${ENV_FILE}.bak.$(date +%Y%m%d_%H%M%S)"
+cp "$ENV_FILE" "$BACKUP"
+echo "Backup saved to $BACKUP"
+
+sed -i -e '$a\' "$ENV_FILE"
+
+if grep -q '^RIPE_API_USER=' "$ENV_FILE"; then
+  sed -i "s/^RIPE_API_USER=.*/RIPE_API_USER=$NEW_USER/" "$ENV_FILE"
+else
+  echo "RIPE_API_USER=$NEW_USER" >> "$ENV_FILE"
+fi
+
+if grep -q '^RIPE_API_PASS=' "$ENV_FILE"; then
+  sed -i "s/^RIPE_API_PASS=.*/RIPE_API_PASS=$NEW_PASS/" "$ENV_FILE"
+else
+  echo "RIPE_API_PASS=$NEW_PASS" >> "$ENV_FILE"
+fi
+
+docker compose down
+docker compose up -d
+
+echo "-------------------------------------------------------------"
+echo "RIPE API credentials updated and Docker containers restarted."
+echo "-------------------------------------------------------------"
+```
+
+Run it from the project root:
+
+```bash
+bash update-ripe-key.sh
+```
+
+The script saves a timestamped backup of `.env.updater` (e.g. `.env.updater.bak.20250517_143022`) before making any changes, so you can roll back by copying the backup file back and restarting.
+
+<CardGroup cols={2}>
+  <Card title="Deployment" icon="server" href="/operations/deployment">
+    Review the full Docker Compose setup and port configuration
+  </Card>
+  <Card title="Backups" icon="database" href="/operations/backups">
+    Browse and restore backed-up RIPE objects
+  </Card>
+</CardGroup>

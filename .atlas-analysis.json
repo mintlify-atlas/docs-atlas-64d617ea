@@ -1,0 +1,67 @@
+{
+  "projectType": "infrastructure",
+  "projectName": "Netbox RIPE Updater",
+  "projectDescription": "A Docker Compose wrapper that automatically synchronizes NetBox IP prefix data with the RIPE database, including S3-backed object backups and custom NETNAME support.",
+  "theme": "aspen",
+  "primaryColor": "#9ca4aa",
+  "lightColor": "#3e4554",
+  "darkColor": "#d7d8db",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment-variables",
+              "configuration/netbox-setup",
+              "configuration/templates"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "operations/deployment",
+              "operations/updating",
+              "operations/backups",
+              "operations/reverse-proxy"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/api-endpoints",
+              "reference/known-limitations",
+              "reference/faq"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Automatic RIPE DB synchronization via NetBox webhooks",
+    "Docker Compose deployment with Minio for local S3 backups",
+    "Custom NETNAME support per prefix via NetBox custom fields",
+    "HTTP Basic Auth protected backup browser UI",
+    "RIPE API key authentication with rotation script",
+    "IPv4 and IPv6 INETNUM object management",
+    "Jinja2-based template system for RIPE object attributes",
+    "Configurable org and descr field inclusion"
+  ],
+  "publicApiSurface": [
+    "GET /health — Health check endpoint",
+    "POST /update — NetBox webhook receiver to create/update/delete RIPE objects",
+    "GET /backups — Protected backup listing UI (Basic Auth required)",
+    "GET /backup/<name> — Protected individual backup retrieval (Basic Auth required)",
+    "update-ripe-key.sh — Shell script for rotating RIPE API credentials"
+  ]
+}

@@ -1,0 +1,124 @@
+---
+title: "Configure environment variables for Netbox RIPE Updater"
+description: "Learn how to configure .env and .env.updater to control service ports, S3 backup credentials, RIPE API access, NetBox integration, and UI authentication."
+---
+
+Netbox RIPE Updater is configured through two environment files that serve distinct roles: `.env` controls Docker Compose-level settings such as the host port binding, the Minio object-storage credentials, and the path to your RIPE templates, while `.env.updater` configures the application itself — NetBox connectivity, RIPE database credentials, email reporting, and S3 backup settings. Keeping these files separate makes it easier to manage infrastructure concerns independently from application secrets.
+
+<Warning>
+  The default Minio credentials in `.env` (`MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`) are shared examples. Replace them with strong, unique values before any production deployment. The matching `S3_ACCESS_KEY` and `S3_SECRET_ACCESS_KEY` values in `.env.updater` must be updated to the same credentials.
+</Warning>
+
+## `.env` — Docker Compose settings
+
+These variables are read by Docker Compose to configure the host environment and the Minio service.
+
+| Variable            | Default                   | Description                                                                                     |
+| ------------------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `UPDATER_HTTP_PORT` | `127.0.0.1:9000`          | Host address and port that the updater service binds to. Change the address to `0.0.0.0` to expose it on all interfaces. |
+| `RIPE_TEMPLATE_DIR` | `./ripe-templates/example` | Path to the directory containing your RIPE templates. Copy the example directory and point this variable to your custom copy. |
+| `MINIO_ROOT_USER`   | `CjGb9PDkjQqMi6V`         | Root username for the bundled Minio instance. Must match `S3_ACCESS_KEY` in `.env.updater`.    |
+| `MINIO_ROOT_PASSWORD` | `8s82NHXq6pPsJAP4S`     | Root password for the bundled Minio instance. Must match `S3_SECRET_ACCESS_KEY` in `.env.updater`. |
+
+```bash .env
+# The port/address which the updater will bind to on the host machine.
+UPDATER_HTTP_PORT=127.0.0.1:9000
+
+# The template directory to use for the RIPE updater (copy your templates to 'custom' & change this)
+RIPE_TEMPLATE_DIR=./ripe-templates/example
+
+# Minio access details
+# When changing, update S3_ACCESS_KEY & S3_SECRET_ACCESS_KEY in .env.updater too
+MINIO_ROOT_USER=CjGb9PDkjQqMi6V
+MINIO_ROOT_PASSWORD=8s82NHXq6pPsJAP4S
+```
+
+## `.env.updater` — Application settings
+
+These variables are injected into the updater container and read by `ripeupdater/configuration.py`. They are grouped below by functional area.
+
+### UI authentication
+
+| Variable      | Type   | Default | Description                                                              |
+| ------------- | ------ | ------- | ------------------------------------------------------------------------ |
+| `UI_USER`     | string | —       | Username for HTTP basic auth protecting the `/backups` UI.               |
+| `UI_PASSWORD` | string | —       | Password for HTTP basic auth protecting the `/backups` UI.               |
+| `UPDATE_TOKEN`| string | —       | When set, every NetBox webhook must include `Authorisation: Token <value>` in its headers. |
+
+### NetBox
+
+| Variable       | Type   | Default | Description                                                                              |
+| -------------- | ------ | ------- | ---------------------------------------------------------------------------------------- |
+| `NETBOX_URL`   | URL    | —       | Full URL of your NetBox instance, e.g. `https://netbox.local`.                          |
+| `NETBOX_TOKEN` | string | —       | NetBox API token with read access to prefixes, aggregates, regions, and sites.           |
+
+### RIPE
+
+| Variable              | Type              | Default | Description                                                                                    |
+| --------------------- | ----------------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `RIPE_API_USER`       | string            | —       | RIPE NCC API username with write permissions to your INET(6)NUM objects.                       |
+| `RIPE_API_PASS`       | string            | —       | RIPE NCC API password with write permissions to your INET(6)NUM objects.                       |
+| `RIPE_DB`             | `RIPE` / `TEST`   | `TEST`  | Which RIPE database to write to. Use `TEST` during initial setup and `RIPE` for production.    |
+| `DEFAULT_COUNTRY`     | ISO 3166-1 alpha-2 | —      | Fallback country code used when a prefix's site has no parent country region, e.g. `GB` or `DE`. |
+| `SMALLEST_PREFIX_V4`  | `0`–`32`          | `31`    | IPv4 prefixes longer than this value are ignored and not written to RIPE-DB.                   |
+| `SMALLEST_PREFIX_V6`  | `0`–`128`         | `127`   | IPv6 prefixes longer than this value are ignored and not written to RIPE-DB.                   |
+
+### S3 / backup
+
+| Variable              | Type   | Default                | Description                                                                                  |
+| --------------------- | ------ | ---------------------- | -------------------------------------------------------------------------------------------- |
+| `S3_BACKUP`           | `yes` / `no` | `yes`          | Enable or disable S3 backups of deleted and overwritten RIPE objects.                        |
+| `S3_ENDPOINT_URL`     | URL    | `http://minio:9000`    | URL of your S3-compatible endpoint. Defaults to the bundled Minio container.                 |
+| `S3_ACCESS_KEY`       | string | —                      | S3 access key. Must match `MINIO_ROOT_USER` when using the bundled Minio.                    |
+| `S3_SECRET_ACCESS_KEY`| string | —                      | S3 secret access key. Must match `MINIO_ROOT_PASSWORD` when using the bundled Minio.         |
+| `S3_BUCKET`           | string | `ripe-backups`         | S3 bucket name where backup objects are stored.                                              |
+
+### General
+
+| Variable         | Type      | Default     | Description                                                                            |
+| ---------------- | --------- | ----------- | -------------------------------------------------------------------------------------- |
+| `DEBUG`          | `yes` / `no` | `no`     | Enable verbose logging. Useful for troubleshooting webhook delivery and RIPE API calls. |
+| `MAIL_REPORT`    | `yes` / `no` | `no`     | Enable email reports on RIPE-DB update activity.                                       |
+| `SMTP`           | URL / IP  | `127.0.0.1` | Address of the SMTP server used to send email reports.                                 |
+| `SMTP_STARTTLS`  | `yes` / `no` | `no`     | Use STARTTLS when connecting to the SMTP server.                                       |
+| `SENDER_MAIL`    | email     | —           | From address used in email reports.                                                    |
+| `RECIPIENT_MAIL` | email     | —           | Destination address for email reports.                                                 |
+| `TEMPLATES_DIR`  | path      | `/opt/ripeupdater/templates` | Filesystem path inside the container where RIPE templates are mounted. |
+| `INCLUDE_ORG`    | `yes` / `no` | `yes`    | Include the `org` attribute on INETNUM and INET6NUM objects.                           |
+| `INCLUDE_DESCR`  | `yes` / `no` | `yes`    | Include the `descr` attribute on INETNUM and INET6NUM objects.                         |
+
+```bash .env.updater
+# UI credentials, ie /backups (Administrators -> Updater UI)
+UI_USER=admin
+UI_PASSWORD=password
+
+# Update API credentials (Netbox -> Updater)
+UPDATE_TOKEN=Token 123456abcdef
+
+# Netbox API (Updater -> Netbox)
+NETBOX_URL=https://netbox.local
+NETBOX_TOKEN=123456abcdef
+
+# RIPE (Updater -> RIPE)
+DEFAULT_COUNTRY=GB
+RIPE_API_USER=empty_user
+RIPE_API_PASS=empty_pass
+RIPE_DB=TEST
+
+# S3 (Minio by default) backup storage (these must match Minio credentials in .env if using Minio)
+S3_ACCESS_KEY=CjGb9PDkjQqMi6V
+S3_SECRET_ACCESS_KEY=8s82NHXq6pPsJAP4S
+#S3_ENDPOINT_URL (defaulted to local Minio)
+
+# Misc
+DEBUG=no
+```
+
+<CardGroup cols={2}>
+  <Card title="NetBox setup" icon="network-wired" href="/configuration/netbox-setup">
+    Configure custom fields, regions, and the webhook in NetBox.
+  </Card>
+  <Card title="Templates" icon="file-code" href="/configuration/templates">
+    Define RIPE object attributes using the JSON template system.
+  </Card>
+</CardGroup>
